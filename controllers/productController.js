@@ -1,0 +1,98 @@
+const database = require('../services/database')
+
+exports.getAllProducts = async (req,res) => {
+    try {
+        const result = await database.pool.query('SELECT p.*, (SELECT ROW_TO_JSON(category_obj) FROM (SELECT id,name FROM category WHERE id = p.category_id) category_obj) AS category from product p INNER JOIN category c ON c.id = p.category_id')
+        return res.status(200).json(result.rows)
+    } catch (error) {
+        return res.status(500).json(error)
+    }
+}
+
+exports.createProduct = async (req,res) => {
+    try {
+        if (!req.body.name || !req.body.price) {
+            return res.status(400).json({error: 'Name, Price and Category ID are required'})
+        }
+
+        if (!req.body.category_id) {
+            return res.status(422).json({error: 'Category ID is required'})
+        } else {
+            const existsResult = await database.pool.query({
+                text: 'SELECT EXISTS (SELECT * FROM category WHERE id = $1)',
+                values: [req.body.category_id]
+            })
+            if (!existsResult.rows[0].exists) return res.status(422).json({error: 'Category with this ID does not exist'})
+        }
+
+        const query = {
+            text: 'INSERT INTO product (name,description,price,currency,quantity,active,category_id) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *',
+            values: [req.body.name, req.body.description ?? null, req.body.price, req.body.currency ?? 'USD', req.body.quantity ?? 0, req.body.active ?? true, req.body.category_id]
+        }
+        const result = await database.pool.query(query)
+        return res.status(201).json(result.rows[0])
+    } catch (error) {
+        return res.status(500).json(error)
+    }
+}
+
+exports.updateProduct = async (req,res) => {
+    try {
+        if (!req.body.name || !req.body.price || !req.body.description || !req.body.currency || !req.body.category_id, !req.body.quantity || (!req.body.active && req.body.active !== false)) {
+            return res.status(400).json({error: 'All fields are required'})
+        }
+
+        const result = await database.pool.query({
+            text: 'UPDATE product SET name = $1, description = $2, price = $3, currency = $4, quantity = $5, active = $6, category_id = $7, updated_date = CURRENT_TIMESTAMP WHERE id = $8 RETURNING *',
+            values: [req.body.name, req.body.description, req.body.price, req.body.currency, req.body.quantity, req.body.active, req.body.category_id, req.params.id]
+        })
+        if (result.rowCount === 0) return res.status(404).json({error: 'Product with this ID does not exist'})
+        return res.status(200).json(result.rows[0])
+    } catch (error) {
+        return res.status(500).json(error)
+    }
+}
+
+exports.deleteProduct = async (req,res) => {
+    try {
+        const result = await database.pool.query({
+            text: 'DELETE FROM product WHERE id = $1',
+            values: [req.params.id]
+        })
+        if (result.rowCount === 0) return res.status(404).json({error: 'Product with this ID does not exist'})
+        return res.status(204).send()
+    } catch (error) {
+        return res.status(500).json(error)
+    }
+}
+
+exports.getProductById = async (req,res) => {
+    try {
+        const result = await database.pool.query({
+            text: 'SELECT p.*, (SELECT ROW_TO_JSON(category_obj) FROM (SELECT id,name FROM category WHERE id = p.category_id) category_obj) AS category FROM product p WHERE p.id = $1',
+            values: [req.params.id]
+        })
+        if (result.rowCount === 0) return res.status(404).json({error: 'Product with this ID does not exist'})
+        return res.status(200).json(result.rows[0])
+    } catch (error) {
+        return res.status(500).json(error)
+    }
+}
+
+exports.getProductByCategoryId = async (req,res) => {
+    try {
+        const existsResult = await database.pool.query({
+                text: 'SELECT EXISTS (SELECT * FROM category WHERE id = $1)',
+                values: [req.params.categoryId]
+            })
+        if (!existsResult.rows[0].exists) return res.status(404).json({error: 'Category with this ID does not exist'})
+
+        const result = await database.pool.query({
+            text: 'SELECT p.*, (SELECT ROW_TO_JSON(category_obj) FROM (SELECT id,name FROM category WHERE id = p.category_id) category_obj) AS category FROM product p WHERE p.category_id = $1',
+            values: [req.params.categoryId]
+        })
+        return res.status(200).json(result.rows)
+    } catch (error) {
+        return res.status(500).json(error)
+    }
+}

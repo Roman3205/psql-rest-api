@@ -1,0 +1,26 @@
+-- psql -U user_name -d database_name -f ./schema.sql
+
+CREATE TABLE IF NOT EXISTS category (
+    id SERIAL NOT NULL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    created_date TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_date TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS product (
+    id SERIAL NOT NULL PRIMARY KEY,
+    name VARCHAR(40) NOT NULL,
+    description TEXT,
+    price NUMERIC(10, 2) NOT NULL,
+    currency VARCHAR(10) NOT NULL DEFAULT 'USD',
+    quantity INT NOT NULL DEFAULT 0,
+    category_id INT NOT NULL REFERENCES app.category(id),
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_date TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_date TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS test (
+    id SERIAL NOT NULL PRIMARY KEY,
+    username VARCHAR(50) NOT NULL
+);
